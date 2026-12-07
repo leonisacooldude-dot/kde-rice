@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Id": "qsbar.lockscreen",
+        "Name": "qsbar lock screen",
+        "Description": "Lock screen matching the Quickshell bar. Only the lock screen lives here; everything else falls back to org.kde.plasma.desktop.",
+        "License": "GPL-2.0-or-later"
+    },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-FallbackPackage": "org.kde.plasma.desktop"
+}

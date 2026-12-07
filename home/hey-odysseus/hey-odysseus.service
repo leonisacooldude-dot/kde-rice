@@ -1,0 +1,15 @@
+[Unit]
+Description=Hey Odysseus voice commands (~/hey-odysseus)
+After=graphical-session.target pipewire-pulse.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/hey-odysseus/.venv/bin/python -u %h/hey-odysseus/odysseus.py
+Restart=on-failure
+RestartSec=5
+Nice=5
+MemoryMax=1G
+Environment=OMP_NUM_THREADS=4
+
+[Install]
+WantedBy=graphical-session.target

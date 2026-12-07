@@ -1,0 +1,35 @@
+[EffectsPipelines]
+inputInactivityTimeout=8
+outputInactivityTimeout=8
+
+[Presets]
+lastLoadedInputPreset=My Voice
+
+[Spectrum]
+spectrumShape=lines
+
+[StreamInputs]
+inputDevice=alsa_input.usb-Focusrite_Scarlett_Solo_USB_Y7CR08B5C1761B-00.Direct__Direct__source
+listenToMicIncludesOutputEffects=true
+mostUsedPresets=alastor,fifine_masc_voice_noise_reduction,good mic,My Voice
+plugins=stereo_tools#0,deepfilternet#0,equalizer#0,compressor#0,deesser#0,limiter#0
+usedPresets=alastor:17,fifine_masc_voice_noise_reduction:5,good mic:4,My Voice:1
+visiblePage=pluginsPage
+visiblePlugin=deesser#0
+
+[StreamOutputs]
+blocklist=VRChat.exe
+outputDevice=alsa_output.usb-Focusrite_Scarlett_Solo_USB_Y7CR08B5C1761B-00.Direct__Direct__sink
+plugins=equalizer#0,stereo_tools#0
+showBlocklistedApps=true
+visiblePlugin=stereo_tools#0
+
+[TestSignals]
+signalType=3
+
+[Window]
+enableServiceMode=false
+height=489
+presetsAutoloadInterval=500
+visiblePage=inputPage
+width=960

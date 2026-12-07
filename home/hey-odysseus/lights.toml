@@ -1,0 +1,41 @@
+# Colours and scenes for ./lights (Hey Odysseus). Saved changes apply on the next command.
+# To make a new colour or scene work by voice, also add its name to commands.toml.
+
+step = 25                # "brighter" / "dimmer" change brightness by this many percent
+music_brightness = 80    # brightness while the lights follow the music or wallpaper
+off_when_locked = true   # lock the screen -> lights off (hey-odysseus-lights-lock.service)
+on_when_unlocked = true  # unlock -> each bulb back to how it was (and the album colours, if they were on)
+
+# A colour is [hue 0-360, saturation 0-100], "#rrggbb", or a white like "2700k" (warm) to "6500k" (cold).
+[colours]
+red = [0, 100]
+orange = [22, 100]
+amber = [38, 100]
+yellow = [55, 100]
+lime = [90, 100]
+green = [120, 100]
+teal = [170, 100]
+cyan = [188, 100]
+blue = [230, 100]
+indigo = [255, 100]
+purple = [275, 100]
+magenta = [300, 100]
+pink = [330, 80]
+white = "4000k"
+warm = "2700k"
+cool = "6000k"
+daylight = "5000k"
+candle = "2500k"
+
+# bright = percent. colours = one or more names; with several, the bulbs take them in turn.
+[scenes]
+relax = { bright = 40, colours = ["warm"] }
+bright = { bright = 100, colours = ["daylight"] }
+focus = { bright = 100, colours = ["cool"] }
+movie = { bright = 10, colours = ["indigo", "purple"] }
+night = { bright = 3, colours = ["red"] }
+sunset = { bright = 60, colours = ["orange", "pink", "amber"] }
+gaming = { bright = 70, colours = ["purple", "cyan"] }
+party = { bright = 100, colours = ["red", "blue", "green", "purple", "yellow", "cyan"] }
+cosy = { bright = 25, colours = ["candle"] }
+cozy = { bright = 25, colours = ["candle"] }

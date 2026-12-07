@@ -1,0 +1,9 @@
+[sie][Filter#0]
+frequency=60
+quality=2
+slope=1
+type=1
+width=9
+
+[sie][Filter#1]
+frequency=5000

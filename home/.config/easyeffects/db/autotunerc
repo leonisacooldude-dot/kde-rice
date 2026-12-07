@@ -1,0 +1,11 @@
+[sie][Autotune#0]
+bias=0
+bypass=true
+filter=0.02
+mode=1
+noteA=false
+noteC=false
+noteD=false
+noteE=false
+noteG=false
+tuning=480

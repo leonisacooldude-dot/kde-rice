@@ -1,0 +1,2 @@
+org.waywallen.waywallen
+md.obsidian.Obsidian

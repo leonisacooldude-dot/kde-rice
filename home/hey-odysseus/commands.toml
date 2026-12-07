@@ -1,0 +1,267 @@
+# Hey Odysseus commands. Say "hey Odysseus" and then one of the "say" phrases.
+# Edits are picked up the next time the service starts:  systemctl --user restart hey-odysseus
+#
+# say    what you say. Matching is loose: "turn the volume up a bit" still finds "volume up".
+#        {name}           any words, passed to the command (shell-quoted, so it's safe)
+#        {n}              a number ("fifty" works too)
+#        {name:a|b|c}     only one of these words
+# run    a shell command. {name} / {n} are swapped for what you said.
+# never  (optional) slot values that should NOT count, so "play music" stays play/pause.
+#
+# Only these commands can ever run. Anything else gets "didn't catch that" and nothing happens.
+
+# ── Wallpaper ─────────────────────────────────────────────────────────────────
+[[command]]
+say = ["next wallpaper", "change wallpaper", "new wallpaper", "change the wallpaper", "switch wallpaper"]
+run = "qs ipc call wallpaper next"
+
+[[command]]
+say = ["previous wallpaper", "last wallpaper", "go back a wallpaper"]
+run = "qs ipc call wallpaper previous"
+
+[[command]]
+say = ["shuffle wallpaper", "random wallpaper", "shuffle", "surprise me"]
+run = "qs ipc call wallpaper shuffle"
+
+# Wallpaper transitions: try one by name (on a random wallpaper), or watch them all in turn.
+[[command]]
+say = ["{t:grow|outer|wipe|wave|dots|pixels|slide} transition", "show me {t:grow|outer|wipe|wave|dots|pixels|slide}", "show me the {t:grow|outer|wipe|wave|dots|pixels|slide} transition", "try {t:grow|outer|wipe|wave|dots|pixels|slide}",
+       "{t:grow|outer|wipe|wave|dots|pixels|slide} wallpaper", "change wallpaper with {t:grow|outer|wipe|wave|dots|pixels|slide}"]
+run = "qs ipc call wallpaper transition {t}"
+
+[[command]]
+say = ["show me the transitions", "show all transitions", "transition demo", "wallpaper demo",
+       "show me all the transitions"]
+run = "qs ipc call wallpaper demo"
+
+# ── Weather (card slides down from the middle of the bar) ─────────────────────
+[[command]]
+say = ["weather", "what's the weather", "what's the weather like", "how's the weather", "show the weather",
+       "show me the weather", "weather forecast", "the forecast", "what's the forecast", "is it going to rain",
+       "will it rain", "is it cold outside", "what's it like outside"]
+run = "qs ipc call weather open"
+
+[[command]]
+say = ["hide the weather", "close the weather", "close weather", "hide weather"]
+run = "qs ipc call weather close"
+
+# ── Lights (6 Tapo bulbs, ./lights; colours + scenes in lights.toml) ──────────
+# New colour or scene in lights.toml? Add its name to the {c:...} / {s:...} lists below too.
+[[command]]
+say = ["lights on", "light on", "turn the lights on", "turn on the lights", "turn lights on", "switch the lights on",
+       "switch on the lights"]
+run = "./lights on"
+
+[[command]]
+say = ["lights off", "light off", "turn the lights off", "turn off the lights", "turn lights off",
+       "switch the lights off", "switch off the lights", "kill the lights"]
+run = "./lights off"
+
+[[command]]
+say = ["toggle the lights", "toggle lights", "flip the lights"]
+run = "./lights toggle"
+
+[[command]]
+say = ["brighter", "lights brighter", "brighten the lights", "make the lights brighter", "turn the lights up",
+       "turn up the lights", "lights up"]
+run = "./lights brighter"
+
+[[command]]
+say = ["dimmer", "dim the lights", "lights dimmer", "make the lights dimmer", "turn the lights down",
+       "turn down the lights", "lights down", "dim lights"]
+run = "./lights dimmer"
+
+[[command]]
+say = ["lights {n}", "lights to {n}", "lights at {n}", "set the lights to {n}", "set lights to {n}", "brightness {n}",
+       "set brightness to {n}", "set the brightness to {n}", "lights brightness {n}", "brightness to {n}",
+       "turn the lights to {n}", "turn lights to {n}", "turn the lights up to {n}", "turn the lights down to {n}",
+       "turn the brightness to {n}", "turn brightness to {n}", "put the lights on {n}", "put the lights at {n}",
+       "put the lights to {n}", "make the lights {n}", "change the lights to {n}", "change the brightness to {n}",
+       "dim the lights to {n}", "lights {n} percent brightness", "lights to {n} percent brightness",
+       "{n} percent brightness", "{n} percent lights", "lights on {n}", "turn the lights on to {n}",
+       "light {n}", "light to {n}", "set the light to {n}", "turn the light to {n}"]
+run = "./lights bright {n}"
+
+[[command]]
+say = ["lights {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "make the lights {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "turn the lights {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "set the lights to {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "change the lights to {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "{c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle} lights",
+       "lights to {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "turn lights to {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "turn the lights to {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "turn lights {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "set lights to {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "make lights {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "change lights to {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "put the lights on {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "light {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "lights go {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "colour {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "color {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "lights colour {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "lights color {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}",
+       "make it {c:red|orange|amber|yellow|lime|green|teal|cyan|blue|indigo|purple|magenta|pink|white|warm|cool|daylight|candle}"]
+run = "./lights colour {c}"
+
+[[command]]
+say = ["{s:relax|bright|focus|movie|night|sunset|gaming|party|cosy|cozy} lights",
+       "lights {s:relax|bright|focus|movie|night|sunset|gaming|party|cosy|cozy}",
+       "{s:relax|focus|movie|night|sunset|gaming|party|cosy|cozy} mode",
+       "{s:relax|bright|focus|movie|night|sunset|gaming|party|cosy|cozy} scene",
+       "scene {s:relax|bright|focus|movie|night|sunset|gaming|party|cosy|cozy}",
+       "lights {s:relax|bright|focus|movie|night|sunset|gaming|party|cosy|cozy} mode",
+       "set the lights to {s:relax|bright|focus|movie|night|sunset|gaming|party|cosy|cozy}",
+       "{s:relax|bright|focus|movie|night|sunset|gaming|party|cosy|cozy} time"]
+run = "./lights scene {s}"
+
+[[command]]
+say = ["lights follow the music", "match the music", "lights match the music", "match the lights to the music",
+       "music lights", "sync the lights to the music", "sync the lights", "lights to the music", "follow the music",
+       "match the song", "lights match the song"]
+run = "./lights follow music"
+
+[[command]]
+say = ["toggle music lights", "toggle the music lights", "toggle album lights", "toggle the album lights",
+       "toggle album colours", "toggle the album colours", "toggle album colors", "toggle the album colors",
+       "toggle match the music", "toggle matching the music", "album lights", "album colours", "album colors"]
+run = "./lights follow toggle"
+
+[[command]]
+say = ["stop following the music", "lights stop following", "stop the music lights", "stop matching the music",
+       "stop syncing the lights", "unsync the lights"]
+run = "./lights follow off"
+
+[[command]]
+say = ["match the wallpaper", "lights match the wallpaper", "match the lights to the wallpaper", "wallpaper lights",
+       "lights to the wallpaper"]
+run = "./lights follow wallpaper"
+
+# ── Study mode (bar: book in the tools pill; timer pill next to it) ───────────────
+[[command]]
+say = ["study mode", "start study mode", "start studying", "study time", "let's study", "time to study"]
+run = "qs ipc call study start"
+
+[[command]]
+say = ["stop studying", "stop study mode", "end study mode", "study mode off", "i'm done studying", "finish studying"]
+run = "qs ipc call study stop"
+
+[[command]]
+say = ["pause studying", "pause the timer", "pause study", "resume studying", "resume the timer"]
+run = "qs ipc call study pause"
+
+[[command]]
+say = ["skip the break", "next block", "skip this block", "start the break", "take a break"]
+run = "qs ipc call study skip"
+
+[[command]]
+say = ["quiz me", "test me", "give me a question", "quiz time", "open the quiz"]
+run = "qs ipc call study quiz"
+
+[[command]]
+say = ["lights card", "light controls", "open the lights", "show the lights", "colour wheel"]
+run = "qs ipc call lights card"
+
+# ── Notifications ─────────────────────────────────────────────────────────────
+[[command]]
+say = ["do not disturb on", "do not disturb", "turn on do not disturb", "enable do not disturb", "quiet mode"]
+run = "qs ipc call notifications dndOn"
+
+[[command]]
+say = ["do not disturb off", "turn off do not disturb", "disable do not disturb"]
+run = "qs ipc call notifications dndOff"
+
+# ── Apps (focuses it if it's already open) ────────────────────────────────────
+[[command]]
+say = ["open discord", "launch discord", "start discord", "discord"]
+run = "./open-app discord discord"
+
+[[command]]
+say = ["open spotify", "launch spotify", "start spotify", "spotify"]
+run = "./open-app spotify spotify-launcher"
+
+[[command]]
+say = ["open kitty", "open terminal", "open the terminal", "open a terminal", "new terminal", "kitty"]
+run = "gtk-launch kitty"
+
+# ── Music (Spotify first, else whatever is playing) ───────────────────────────
+[[command]]
+say = ["pause", "play", "resume", "pause music", "play music", "resume music", "pause the music",
+       "play the music", "stop the music", "unpause"]
+run = "playerctl -p spotify,%any play-pause"
+
+[[command]]
+say = ["next song", "skip", "skip song", "skip this song", "next track", "next", "next one", "the next one",
+       "play the next song", "play next song", "play next", "play next track", "play the next one", "play the next track"]
+run = "playerctl -p spotify,%any next"
+
+[[command]]
+say = ["previous song", "last song", "go back", "previous track", "previous", "back", "the song before",
+       "play the last song", "play last song", "play previous", "play previous song", "play the previous song",
+       "play the previous track", "play the song before"]
+run = "playerctl -p spotify,%any previous"
+
+# Spotify by name. Needs spotify.env + ./spotify-login (see README).
+# Playlists are only ever YOUR OWN (and ones you follow), matched by name: "play my playlist road trip".
+[[command]]
+say = ["play my liked songs", "play liked songs", "play my likes", "play my liked music", "play my favourites",
+       "play my favorites", "play my saved songs"]
+run = "./spotify-play liked"
+
+[[command]]
+say = ["play my playlist {query}", "play the playlist {query}", "play playlist {query}", "play my {query} playlist",
+       "play the {query} playlist", "play {query} playlist", "put on my playlist {query}", "put on my {query} playlist"]
+run = "./spotify-play mine {query}"
+
+[[command]]
+say = ["play the album {query}", "play album {query}"]
+run = "./spotify-play album {query}"
+
+[[command]]
+say = ["play the song {query}", "play song {query}", "play the track {query}"]
+run = "./spotify-play track {query}"
+
+# "play <name>": one of your playlists if the name matches closely, else a song.
+[[command]]
+say = ["play {query}", "put on {query}"]
+run = "./spotify-play any {query}"
+never = ["music", "the music", "it", "something", "spotify", "song", "a song", "the song", "again",
+         "next", "next song", "the next song", "next track", "the next track", "the next one", "next one",
+         "previous", "previous song", "the previous song", "last song", "the last song", "the song before"]
+
+# ── Volume ────────────────────────────────────────────────────────────────────
+[[command]]
+say = ["volume up", "louder", "turn it up", "turn the volume up"]
+run = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 10%+"
+
+[[command]]
+say = ["volume down", "quieter", "turn it down", "turn the volume down"]
+run = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 10%-"
+
+[[command]]
+say = ["volume {n}", "set volume to {n}", "set the volume to {n}", "volume to {n}"]
+run = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ {n}%"
+
+[[command]]
+say = ["mute", "mute sound", "unmute", "unmute sound", "mute the sound"]
+run = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+
+# ── Desktop ───────────────────────────────────────────────────────────────────
+[[command]]
+say = ["lock the screen", "lock screen", "lock", "lock the computer", "lock my pc"]
+run = "loginctl lock-session"
+
+[[command]]
+say = ["screenshot", "take a screenshot", "take screenshot", "screen shot"]
+run = "spectacle -b -n -f"
+
+# ── Odysseus itself ───────────────────────────────────────────────────────────
+[[command]]
+say = ["stop listening", "go to sleep", "mute yourself", "microphone off"]
+action = "mute"
+
+[[command]]
+say = ["cancel", "never mind", "nevermind", "nothing", "forget it"]
+action = "cancel"

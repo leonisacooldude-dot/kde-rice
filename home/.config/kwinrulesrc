@@ -1,0 +1,13 @@
+[General]
+Order=b43a0a61-43b5-44c1-8c1d-2227b99b6b9b
+
+[b43a0a61-43b5-44c1-8c1d-2227b99b6b9b]
+Description=LibreSplit always on top
+above=true
+aboverule=2
+layer=overlay
+layerrule=2
+types=1
+wmclass=libresplit
+wmclasscomplete=false
+wmclassmatch=1

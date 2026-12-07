@@ -1,0 +1,19 @@
+[Annotations]
+annotationToolType=9
+
+[General]
+ocrLanguages=afr
+
+[GuiConfig]
+videoIncludePointer=false
+
+[ImageSave]
+lastImageSaveAsLocation=
+translatedScreenshotsFolder=Screenshots
+
+[VideoSave]
+translatedScreencastsFolder=Screencasts
+
+[ViewerWindow]
+2 screens: Height=570
+2 screens: Width=814

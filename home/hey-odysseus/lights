@@ -1,0 +1,666 @@
+#!/usr/bin/env -S sh -c 'exec "$HOME/hey-odysseus/.venv/bin/python" "$0" "$@"'
+"""Tapo lights for Hey Odysseus. Colours and scenes live in lights.toml.
+
+  lights on | off | toggle
+  lights bright 40              brightness in percent
+  lights brighter | dimmer      one step (lights.toml: step)
+  lights colour red             any name from lights.toml [colours]
+  lights scene relax            any name from lights.toml [scenes]
+  lights follow music|wallpaper|off|toggle
+                                music: every new Spotify song sets the bulbs to its cover's colours
+                                wallpaper: the bar's wallpaper colours, once
+  lights find                   look for the bulbs again (after the router hands out new addresses)
+  lights status
+  lights save NAME / restore NAME   remember how the bulbs are now / put them back (study mode uses this)
+  lights serve                 for the bar's lights card: stays connected, reads JSON lines on stdin
+  lights lock-watch             turns the lights off while the screen is locked, back on after
+                                (runs as hey-odysseus-lights-lock.service; lights.toml: off_when_locked)
+
+Every command but "follow music" stops the music follow first, so the next song can't undo it.
+Each command leaves the bulbs' state in ~/.local/state/hey-odysseus/lights-state.json for the bar.
+Login: TAPO_EMAIL / TAPO_PASSWORD in ~/hey-odysseus/tapo.env (your Tapo app account).
+"""
+import asyncio
+import colorsys
+import io
+import ipaddress
+import json
+import os
+import subprocess
+import sys
+import time
+import tomllib
+import urllib.request
+from pathlib import Path
+
+from kasa import Credentials, Device, DeviceConfig, Discover, Module
+from kasa.interfaces.light import LightState
+
+HERE = Path(__file__).resolve().parent
+CONF = tomllib.loads((HERE / "lights.toml").read_text())
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "hey-odysseus"
+BULBS = STATE / "lights.json"       # found bulbs: host, mac, alias, connection settings
+LIVE = STATE / "lights-state.json"  # what the bulbs are doing now (the bar reads this)
+LOCKED = STATE / "lights-locked.json"   # how the bulbs were when the screen locked
+FOLLOW_UNIT = "hey-odysseus-lights-follow"
+TIMEOUT = 5
+QUIET = False                       # long-running modes: raise instead of a notification + exit
+
+
+class LightsError(Exception):
+    pass
+
+
+def fail(title, body=""):
+    if QUIET:
+        raise LightsError(f"{title}: {body}")
+    print(f"{title}: {body}", file=sys.stderr)
+    subprocess.run(["notify-send", "-a", "Hey Odysseus", "-i", "dialog-warning", title, body])
+    sys.exit(1)
+
+
+def credentials():
+    env = {}
+    try:
+        for line in (HERE / "tapo.env").read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                env[k.strip()] = v.strip().strip('"').strip("'")
+    except FileNotFoundError:
+        pass
+    if not env.get("TAPO_EMAIL") or not env.get("TAPO_PASSWORD"):
+        fail("Lights not set up", "Put TAPO_EMAIL and TAPO_PASSWORD in ~/hey-odysseus/tapo.env")
+    return Credentials(env["TAPO_EMAIL"], env["TAPO_PASSWORD"])
+
+
+# ── Finding and connecting ────────────────────────────────────────────────────
+
+def load_bulbs():
+    try:
+        return json.loads(BULBS.read_text())
+    except (FileNotFoundError, ValueError):
+        return []
+
+
+def save_bulbs(bulbs):
+    STATE.mkdir(parents=True, exist_ok=True)
+    BULBS.write_text(json.dumps(bulbs, indent=1))
+
+
+def lan_hosts():
+    """Every address on the home network."""
+    out = subprocess.run(["ip", "-4", "-j", "route", "get", "1.1.1.1"], capture_output=True, text=True).stdout
+    dev = json.loads(out)[0]["dev"] if out else None
+    for a in json.loads(subprocess.run(["ip", "-4", "-j", "addr"], capture_output=True, text=True).stdout):
+        for i in a.get("addr_info", []):
+            if i["local"].startswith("192.168.1.") or (a["ifname"] == dev and i["local"].startswith(("192.168.", "10."))):
+                net = ipaddress.ip_interface(f"{i['local']}/{i['prefixlen']}").network
+                if net.num_addresses <= 256:
+                    return [str(h) for h in net.hosts()]
+    return []
+
+
+async def live_hosts():
+    """Addresses that answer at all. Broadcast discovery doesn't work here (ufw drops the replies),
+    and asking all 254 addresses at once loses some bulbs' answers, so: ping everything, then only
+    ask the ones that are really there."""
+    hosts = lan_hosts()
+    sem = asyncio.Semaphore(128)
+
+    async def ping(h):
+        async with sem:
+            p = await asyncio.create_subprocess_exec("ping", "-c1", "-W1", h, stdout=asyncio.subprocess.DEVNULL,
+                                                     stderr=asyncio.subprocess.DEVNULL)
+            await p.wait()
+    await asyncio.gather(*(ping(h) for h in hosts))
+    neigh = json.loads(subprocess.run(["ip", "-4", "-j", "neigh"], capture_output=True, text=True).stdout or "[]")
+    seen = {n["dst"] for n in neigh if n.get("lladdr") and "FAILED" not in n.get("state", [])}
+    return [h for h in hosts if h in seen]
+
+
+async def find(creds):
+    sem = asyncio.Semaphore(8)
+    found = []
+
+    async def probe(host):
+        async with sem:
+            dev = None
+            for _ in range(2):              # UDP: one more go if the answer got lost
+                try:
+                    dev = await Discover.discover_single(host, discovery_timeout=4, timeout=TIMEOUT, credentials=creds)
+                    break
+                except TimeoutError:
+                    continue
+                except Exception as e:      # unsupported encryption, wrong login...
+                    if "TPAP" in str(e) or "nsupported" in str(e):
+                        found.append({"host": host, "error": "TPAP"})
+                    elif "uthenticat" in str(e) or "redential" in str(e) or "login" in str(e).lower():
+                        found.append({"host": host, "error": "login"})
+                    return
+            if dev is None:
+                return
+            try:
+                try:
+                    await dev.update()
+                except Exception as e:
+                    found.append({"host": host, "error": "login" if "password" in str(e) or "uthenticat" in str(e) else str(e)[:80]})
+                    return
+                if Module.Light in dev.modules:
+                    found.append({"host": host, "mac": dev.mac, "alias": dev.alias, "model": dev.model,
+                                  "config": dev.config.to_dict_control_credentials(exclude_credentials=True)})
+            finally:
+                await dev.disconnect()
+
+    await asyncio.gather(*(probe(h) for h in await live_hosts()))
+    good = sorted((b for b in found if "error" not in b), key=lambda b: (b["alias"].lower(), b["mac"]))
+    bad = [b for b in found if "error" in b]
+    if good:
+        save_bulbs(good)
+    return good, bad
+
+
+async def connect(creds, only=None):
+    """Connected Device objects for the saved bulbs (finding them first if needed)."""
+    bulbs = load_bulbs()
+    if not bulbs:
+        bulbs, bad = await find(creds)
+        if not bulbs:
+            why = "they still use TPAP: turn on Third-Party Compatibility in the Tapo app" if any(
+                b["error"] == "TPAP" for b in bad) else "wrong email or password in tapo.env" if bad else "none found"
+            fail("No lights", why)
+    if only:
+        bulbs = [b for b in bulbs if only.lower() in b["alias"].lower()] or fail("No lights called", only)
+
+    async def one(b):
+        try:
+            cfg = DeviceConfig.from_dict(b["config"])
+            cfg.host, cfg.credentials, cfg.timeout = b["host"], creds, TIMEOUT
+            dev = await Device.connect(config=cfg)
+            await dev.update()
+            return dev
+        except Exception:
+            return None
+
+    devs = await asyncio.gather(*(one(b) for b in bulbs))
+    if not all(devs):
+        # An address changed (or a bulb is switched off at the wall): look again, once.
+        bulbs, _ = await find(creds)
+        if bulbs:
+            devs = await asyncio.gather(*(one(b) for b in bulbs if not only or only.lower() in b["alias"].lower()))
+    devs = sorted((d for d in devs if d), key=lambda d: d.mac)
+    if not devs:
+        fail("Lights not reachable", "switched off at the wall?")
+    return devs
+
+
+# ── State for the bar ─────────────────────────────────────────────────────────
+
+def bulb_names():
+    """mac -> name for the bar. Bulbs that share a name (all "Smart Bulb" out of the box) get numbers."""
+    bulbs = sorted(load_bulbs(), key=lambda b: b.get("mac", ""))
+    count = {}
+    for b in bulbs:
+        count[b["alias"]] = count.get(b["alias"], 0) + 1
+    return {b["mac"]: b["alias"] if count[b["alias"]] == 1 else f"Bulb {i + 1}" for i, b in enumerate(bulbs)}
+
+
+def light_state(dev):
+    l = dev.modules[Module.Light]
+    h, s, _ = l.hsv if l.has_feature("hsv") else (0, 0, 0)
+    t = (l.color_temp or 0) if l.has_feature("color_temp") else 0
+    return {"on": bool(dev.is_on), "bright": l.brightness, "hue": h, "sat": s, "temp": t}
+
+
+def snapshot(devs):
+    names = bulb_names()
+    return [{"mac": d.mac, "name": names.get(d.mac, d.alias), **light_state(d)} for d in devs]
+
+
+def state_fields(s):
+    """A saved bulb state -> LightState fields that put it back."""
+    f = {"light_on": s["on"]}
+    if s["on"]:
+        f["brightness"] = max(1, s["bright"])
+        f.update({"color_temp": s["temp"]} if s["temp"] else {"hue": s["hue"], "saturation": s["sat"], "color_temp": 0})
+    return f
+
+
+def write_state(bulbs=None, follow=None):
+    """Merge these bulbs (by mac) into lights-state.json. follow=None: ask systemd."""
+    try:
+        old = json.loads(LIVE.read_text())
+    except (FileNotFoundError, ValueError):
+        old = {}
+    merged = {b["mac"]: b for b in old.get("bulbs", [])}
+    names = bulb_names()
+    for b in bulbs or []:
+        merged[b["mac"]] = b
+    for mac, b in merged.items():
+        b["name"] = names.get(mac, b.get("name", "Bulb"))
+    STATE.mkdir(parents=True, exist_ok=True)
+    tmp = LIVE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"follow": follow_running() if follow is None else follow,
+                               "bulbs": [merged[m] for m in sorted(merged)], "time": int(time.time())}))
+    tmp.replace(LIVE)
+
+
+# ── Colours ───────────────────────────────────────────────────────────────────
+
+def colour(name):
+    """A colour name (lights.toml), "#rrggbb", or "2700k" -> LightState fields."""
+    c = CONF["colours"].get(name, name)
+    if isinstance(c, str) and c.endswith(("k", "K")) and c[:-1].isdigit():
+        return {"color_temp": int(c[:-1])}
+    if isinstance(c, str) and c.startswith("#") and len(c) == 7:
+        r, g, b = (int(c[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        h, s, _ = colorsys.rgb_to_hsv(r, g, b)
+        return {"hue": round(h * 360) % 360, "saturation": max(60, round(s * 100)), "color_temp": 0}
+    if isinstance(c, list):
+        return {"hue": c[0], "saturation": c[1], "color_temp": 0}
+    fail("Unknown colour", str(name))
+
+
+def clamp_temp(dev, fields):
+    """Each bulb has its own white range (L630: 2500-6500 K)."""
+    if fields.get("color_temp"):
+        ct = dev.modules.get(Module.ColorTemperature)
+        if ct:
+            lo, hi = ct.valid_temperature_range
+            fields["color_temp"] = min(hi, max(lo, fields["color_temp"]))
+    return fields
+
+
+async def apply(devs, colours=None, bright=None, on=None):
+    """colours: list of LightState field dicts, spread over the bulbs in turn."""
+    async def one(i, dev):
+        fields = dict(colours[i % len(colours)]) if colours else {}
+        st = LightState(light_on=on if on is not None else True, brightness=bright, **clamp_temp(dev, fields))
+        await dev.modules[Module.Light].set_state(st)
+    await asyncio.gather(*(one(i, d) for i, d in enumerate(devs)), return_exceptions=True)
+
+
+def cover_colours(url, n=3):
+    """The n most striking colours of an album cover, as (hue, saturation)."""
+    from PIL import Image
+    if url.startswith("file://"):
+        data = Path(urllib.request.url2pathname(url[7:])).read_bytes()
+    else:
+        with urllib.request.urlopen(url, timeout=8) as r:
+            data = r.read()
+    img = Image.open(io.BytesIO(data)).convert("RGB").resize((48, 48))
+    bins = [[0.0, 0.0, 0.0] for _ in range(24)]      # per hue slice: weight, weighted hue, weighted saturation
+    for r, g, b in (img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata()):
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        if s < 0.25 or v < 0.2:
+            continue
+        w = s * v
+        k = int(h * 24) % 24
+        bins[k][0] += w
+        bins[k][1] += h * w
+        bins[k][2] += s * w
+    picked = []
+    for k in sorted(range(24), key=lambda k: -bins[k][0]):
+        if bins[k][0] < 8 or len(picked) == n:
+            break
+        if any(min(abs(k - j), 24 - abs(k - j)) < 2 for j, _ in picked):
+            continue                              # too close to one already picked
+        w, hs, ss = bins[k]
+        picked.append((k, {"hue": round(hs / w * 360) % 360, "saturation": max(70, round(ss / w * 100)),
+                           "color_temp": 0}))
+    return [c for _, c in picked]
+
+
+# ── Music follow (runs as a systemd user unit) ────────────────────────────────
+
+def follow_running():
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", FOLLOW_UNIT]).returncode == 0
+
+
+def stop_follow():
+    if follow_running():
+        subprocess.run(["systemctl", "--user", "stop", FOLLOW_UNIT])
+
+
+def start_follow():
+    stop_follow()
+    subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={FOLLOW_UNIT}",
+                    "-p", "MemoryMax=300M", str(HERE / "lights"), "follow-loop"], check=True)
+
+
+async def follow_loop(creds):
+    devs = await connect(creds)
+    bright = CONF.get("music_brightness", 80)
+    proc = await asyncio.create_subprocess_exec(
+        "playerctl", "-p", "spotify", "metadata", "--follow", "--format", "{{status}}\t{{mpris:artUrl}}",
+        stdout=asyncio.subprocess.PIPE)
+    last = None
+    async for line in proc.stdout:
+        status, _, url = line.decode().rstrip("\n").partition("\t")
+        if status != "Playing" or not url or url == last:
+            continue
+        last = url
+        try:
+            cols = await asyncio.to_thread(cover_colours, url) or [colour("warm")]
+        except Exception as e:
+            print("cover:", e, file=sys.stderr)
+            continue
+        print("song colours:", cols, flush=True)
+        try:
+            await apply(devs, cols, bright)
+        except Exception:
+            devs = await connect(creds)           # dropped connection: once more
+            await apply(devs, cols, bright)
+        try:
+            await asyncio.gather(*(d.update() for d in devs))
+            write_state(snapshot(devs), True)
+        except Exception as e:
+            print("state:", e, file=sys.stderr)
+
+
+def wallpaper_colours():
+    p = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "qsbar/lockdata.qml"
+    t = p.read_text()
+    d = json.loads(t[t.index("d: (") + 4:t.rindex(")")])
+    return [colour(d["accent"][:7] if len(d["accent"]) == 7 else "#" + d["accent"][-6:]),
+            colour(d["accentAlt"][:7] if len(d["accentAlt"]) == 7 else "#" + d["accentAlt"][-6:])]
+
+
+# ── The bar's lights card: stay connected, take JSON lines on stdin ───────────
+#   {"op": "set", "macs": [...] or null for all, "on": true, "bright": 1-100, "hue": 0-359, "sat": 0-100}
+#   {"op": "set", ..., "temp": 2500-6500}          white instead of a colour
+#   {"op": "blink", "macs": [mac]}                  flash a bulb so you can see which one it is
+#   {"op": "rename", "macs": [mac], "name": "Desk"} renames it on the bulb (the Tapo app shows it too)
+#   {"op": "follow", "on": true|false}              album colours on/off
+#   {"op": "refresh"}
+# After each one it prints the new state as one JSON line (and writes lights-state.json).
+
+async def serve(creds):
+    global QUIET
+    QUIET = True
+    try:
+        devs = await connect(creds)
+    except LightsError as e:
+        print(json.dumps({"error": str(e)}), flush=True)
+        return
+    by_mac = {d.mac: d for d in devs}
+    state = {s["mac"]: s for s in snapshot(devs)}
+    follow = follow_running()
+
+    def emit(error=None):
+        write_state(list(state.values()), follow)
+        print(json.dumps({"follow": follow, "bulbs": [state[m] for m in sorted(state)],
+                          **({"error": error} if error else {})}), flush=True)
+    emit()
+
+    pending, wake = [], asyncio.Event()
+
+    async def read():
+        reader = asyncio.StreamReader()
+        await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(reader), sys.stdin)
+        while line := await reader.readline():
+            try:
+                op = json.loads(line)
+            except ValueError:
+                continue
+            # A newer "set" for the same bulbs replaces one still waiting, so dragging the colour wheel
+            # never builds up a queue.
+            if op.get("op") == "set":
+                key = tuple(op.get("macs") or ())
+                same = next((p for p in pending if p.get("op") == "set" and tuple(p.get("macs") or ()) == key), None)
+                if same:
+                    same.update(op)
+                    continue
+            pending.append(op)
+            wake.set()
+        pending.append({"op": "quit"})
+        wake.set()
+
+    async def send(targets, fields_for):
+        res = await asyncio.gather(*(d.modules[Module.Light].set_state(LightState(**clamp_temp(d, fields_for(d))))
+                                     for d in targets), return_exceptions=True)
+        if any(isinstance(r, Exception) for r in res):      # connection went stale: reconnect, once
+            fresh = {d.mac: d for d in await connect(creds)}
+            by_mac.update(fresh)
+            targets = [by_mac[d.mac] for d in targets]
+            await asyncio.gather(*(d.modules[Module.Light].set_state(LightState(**clamp_temp(d, fields_for(d))))
+                                   for d in targets), return_exceptions=True)
+
+    reader = asyncio.create_task(read())
+    while True:
+        await wake.wait()
+        wake.clear()
+        while pending:
+            op = pending.pop(0)
+            kind = op.get("op")
+            if kind == "quit":
+                reader.cancel()
+                await asyncio.gather(*(d.disconnect() for d in by_mac.values()), return_exceptions=True)
+                return
+            targets = [by_mac[m] for m in (op.get("macs") or sorted(by_mac)) if m in by_mac]
+            try:
+                if kind == "set":
+                    if follow:
+                        stop_follow()
+                        follow = False
+                    f = {}
+                    if "on" in op:
+                        f["light_on"] = bool(op["on"])
+                    if op.get("bright"):
+                        f["brightness"] = max(1, min(100, int(op["bright"])))
+                    if "hue" in op:
+                        f.update(hue=int(op["hue"]) % 360, saturation=max(0, min(100, int(op.get("sat", 100)))),
+                                 color_temp=0)
+                    elif op.get("temp"):
+                        f["color_temp"] = int(op["temp"])
+                    if f.get("light_on") is False:
+                        f = {"light_on": False}          # bulbs ignore colour changes sent with "off"
+                    if f:
+                        await send(targets, lambda d: dict(f))
+                        for d in targets:
+                            s = state[d.mac]
+                            s["on"] = f.get("light_on", True)
+                            s["bright"] = f.get("brightness", s["bright"])
+                            if "hue" in f:
+                                s.update(hue=f["hue"], sat=f["saturation"], temp=0)
+                            elif "color_temp" in f:
+                                s["temp"] = clamp_temp(d, {"color_temp": f["color_temp"]})["color_temp"]
+                elif kind == "blink":
+                    for d in targets:
+                        light = d.modules[Module.Light]
+                        for st in (LightState(light_on=False), LightState(light_on=True, brightness=100),
+                                   LightState(light_on=False), LightState(light_on=True, brightness=100)):
+                            await light.set_state(st)
+                            await asyncio.sleep(0.35)
+                        await light.set_state(LightState(**clamp_temp(d, state_fields(state[d.mac]))))
+                elif kind == "rename" and len(targets) == 1 and str(op.get("name", "")).strip():
+                    d, name = targets[0], str(op["name"]).strip()[:32]
+                    await d.set_alias(name)
+                    bulbs = load_bulbs()
+                    for b in bulbs:
+                        if b.get("mac") == d.mac:
+                            b["alias"] = name
+                    save_bulbs(bulbs)
+                    names = bulb_names()
+                    for mac, s in state.items():
+                        s["name"] = names.get(mac, s["name"])
+                elif kind == "follow":
+                    follow = bool(op.get("on"))
+                    start_follow() if follow else stop_follow()
+                elif kind == "refresh":
+                    await asyncio.gather(*(d.update() for d in targets))
+                    state.update({s["mac"]: s for s in snapshot(targets)})
+                emit()
+            except Exception as e:
+                emit(str(e)[:120])
+
+
+# ── Off while the screen is locked ────────────────────────────────────────────
+
+async def on_lock(creds):
+    if not CONF.get("off_when_locked", True):
+        return
+    devs = await connect(creds)
+    try:
+        snap = snapshot(devs)
+        if not any(s["on"] for s in snap):
+            LOCKED.unlink(missing_ok=True)       # already off: nothing to bring back
+            return
+        following = follow_running()
+        stop_follow()
+        LOCKED.write_text(json.dumps({"follow": following, "bulbs": snap}))
+        await apply(devs, on=False)
+        write_state([dict(s, on=False) for s in snap], False)
+        print("locked: lights off", flush=True)
+    finally:
+        await asyncio.gather(*(d.disconnect() for d in devs), return_exceptions=True)
+
+
+async def on_unlock(creds):
+    try:
+        saved = json.loads(LOCKED.read_text())
+    except (FileNotFoundError, ValueError):
+        return
+    LOCKED.unlink(missing_ok=True)
+    if not CONF.get("on_when_unlocked", True):
+        return
+    devs = await connect(creds)
+    try:
+        by = {s["mac"]: s for s in saved["bulbs"]}
+        await asyncio.gather(*(d.modules[Module.Light].set_state(LightState(**clamp_temp(d, state_fields(by[d.mac]))))
+                               for d in devs if d.mac in by), return_exceptions=True)
+        write_state(saved["bulbs"], saved["follow"])
+        print("unlocked: lights back", flush=True)
+    finally:
+        await asyncio.gather(*(d.disconnect() for d in devs), return_exceptions=True)
+    if saved["follow"]:
+        start_follow()
+
+
+async def lock_watch(creds):
+    global QUIET
+    QUIET = True
+    proc = await asyncio.create_subprocess_exec(
+        "dbus-monitor", "--session", "type='signal',interface='org.freedesktop.ScreenSaver',member='ActiveChanged'",
+        stdout=asyncio.subprocess.PIPE)
+    locked, expect = None, False
+    async for raw in proc.stdout:
+        line = raw.decode()
+        if "member=ActiveChanged" in line:
+            expect = True
+            continue
+        if not expect or "boolean" not in line:
+            continue
+        expect = False
+        now = "true" in line
+        if now == locked:                         # the signal can arrive twice
+            continue
+        locked = now
+        try:
+            await (on_lock if now else on_unlock)(creds)
+        except Exception as e:
+            print("lock-watch:", e, file=sys.stderr, flush=True)
+    sys.exit("dbus-monitor stopped")
+
+
+# ── Commands ──────────────────────────────────────────────────────────────────
+
+async def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    cmd, args = argv[0], argv[1:]
+    only = None
+    if "--only" in args:                       # lights --only desk off
+        i = args.index("--only")
+        only = args[i + 1]
+        del args[i:i + 2]
+    creds = credentials()
+
+    if cmd == "find":
+        good, bad = await find(creds)
+        for b in good:
+            print(f"{b['host']:15} {b['model']:10} {b['alias']}")
+        for b in bad:
+            print(f"{b['host']:15} can't connect: {b['error']}")
+        print(f"{len(good)} lights" if good else "no lights")
+        return
+    if cmd == "follow-loop":
+        await follow_loop(creds)
+        return
+    if cmd == "serve":
+        await serve(creds)
+        return
+    if cmd == "lock-watch":
+        await lock_watch(creds)
+        return
+    if cmd == "follow" and args and args[0] == "toggle":
+        args = ["off" if follow_running() else "music"]
+        subprocess.run(["notify-send", "-a", "Hey Odysseus", "-i", "dialog-information", "Lights",
+                        "Following the music" if args[0] == "music" else "Stopped following the music"])
+    if cmd == "follow" and args and args[0] == "music":
+        start_follow()
+        write_state(follow=True)
+        return
+
+    if cmd in ("save", "restore"):              # lights save study / lights restore study
+        saved = STATE / f"saved-{(args or ['default'])[0]}.json"
+        if cmd == "save":
+            devs = await connect(creds)
+            saved.write_text(json.dumps({"follow": follow_running(), "bulbs": snapshot(devs)}))
+        else:
+            try:
+                s = json.loads(saved.read_text())
+            except (FileNotFoundError, ValueError):
+                fail("Nothing saved", saved.name)
+            saved.unlink()
+            stop_follow()
+            devs = await connect(creds)
+            by = {b["mac"]: b for b in s["bulbs"]}
+            await asyncio.gather(*(d.modules[Module.Light].set_state(LightState(**clamp_temp(d, state_fields(by[d.mac]))))
+                                   for d in devs if d.mac in by), return_exceptions=True)
+            write_state(s["bulbs"], s["follow"])
+            if s["follow"]:
+                start_follow()
+        await asyncio.gather(*(d.disconnect() for d in devs), return_exceptions=True)
+        return
+    if cmd != "status":
+        stop_follow()
+    if cmd == "follow" and (not args or args[0] in ("off", "stop")):
+        write_state(follow=False)
+        return
+    devs = await connect(creds, only)
+    try:
+        if cmd == "on":
+            await apply(devs, on=True)
+        elif cmd == "off":
+            await apply(devs, on=False)
+        elif cmd == "toggle":
+            await apply(devs, on=not any(d.is_on for d in devs))
+        elif cmd == "bright":
+            await apply(devs, bright=max(1, min(100, int(args[0]))))
+        elif cmd in ("brighter", "dimmer"):
+            now = max(d.modules[Module.Light].brightness for d in devs) if any(d.is_on for d in devs) else 0
+            step = CONF.get("step", 25) * (1 if cmd == "brighter" else -1)
+            await apply(devs, bright=max(1, min(100, now + step)))
+        elif cmd == "colour":
+            await apply(devs, [colour(args[0])])
+        elif cmd == "scene":
+            s = CONF["scenes"].get(args[0]) or fail("Unknown scene", args[0])
+            await apply(devs, [colour(c) for c in s["colours"]], s.get("bright"))
+        elif cmd == "follow" and args[0] == "wallpaper":
+            await apply(devs, wallpaper_colours(), CONF.get("music_brightness", 80))
+        elif cmd == "status":
+            for d in devs:
+                l = d.modules[Module.Light]
+                print(f"{d.host:15} {d.alias:20} {'on ' if d.is_on else 'off'} {l.brightness:3}%  hsv={tuple(l.hsv)} temp={l.color_temp}")
+        else:
+            fail("Unknown lights command", cmd)
+        if cmd != "status":
+            await asyncio.gather(*(d.update() for d in devs), return_exceptions=True)
+        write_state(snapshot(devs))
+    finally:
+        await asyncio.gather(*(d.disconnect() for d in devs), return_exceptions=True)
+
+
+if __name__ == "__main__":
+    asyncio.run(main(sys.argv[1:]))

@@ -1,0 +1,13 @@
+[Unit]
+Description=Hey Odysseus: lights off while the screen is locked (~/hey-odysseus/lights lock-watch)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/hey-odysseus/lights lock-watch
+Restart=on-failure
+RestartSec=10
+MemoryMax=200M
+
+[Install]
+WantedBy=graphical-session.target

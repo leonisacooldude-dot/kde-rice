@@ -1,0 +1,7 @@
+#!/bin/bash
+# open-app <window class> <desktop file id>: bring the app forward if it's open, else start it.
+if pgrep -x -- "$1" >/dev/null || pgrep -x -- "${1^}" >/dev/null; then
+    qs ipc call voice focus "$1"
+else
+    gtk-launch "$2"
+fi

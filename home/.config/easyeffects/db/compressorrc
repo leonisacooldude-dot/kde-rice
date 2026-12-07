@@ -1,0 +1,9 @@
+[sie][Compressor#0]
+attack=10
+hpfMode=1
+makeup=4
+ratio=3
+release=120
+sidechainInputDevice=
+sidechainMode=1
+threshold=-20

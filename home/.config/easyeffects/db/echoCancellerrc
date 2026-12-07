@@ -1,0 +1,4 @@
+[sie][EchoCanceller#0]
+echoCancellerMobileMode=true
+enableEchoCanceller=false
+noiseSuppressionLevel=3
