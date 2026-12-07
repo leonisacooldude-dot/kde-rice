@@ -6,6 +6,9 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
+# rsync isn't on a fresh Arch install; stop here instead of "restoring" nothing
+command -v rsync >/dev/null || { echo "restore.sh needs rsync: sudo pacman -S rsync" >&2; exit 1; }
+
 if [ "${1:-}" = "--dry-run" ]; then
     rsync -ain --exclude=spotify.env.example home/ "$HOME/" | grep -v '/$' || echo "nothing would change"
     exit 0

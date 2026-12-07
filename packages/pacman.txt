@@ -17,6 +17,7 @@ ffmpeg
 wl-clipboard
 libnotify
 uv
+rsync
 spotify-launcher
 ttf-jetbrains-mono-nerd
 noto-fonts

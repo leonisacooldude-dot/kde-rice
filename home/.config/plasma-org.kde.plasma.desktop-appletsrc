@@ -255,8 +255,8 @@ DialogWidth=810
 
 [Containments][88][General]
 changedPositions={}
-lastResolution=2560x1440
-positions={"1920x1080":["1","15"],"2560x1440":["1","23"]}
+lastResolution=1920x1080
+positions={"1920x1080":["1","6"],"2560x1440":["1","23"]}
 sortMode=-1
 
 [Containments][89]
