@@ -2,7 +2,7 @@
 # ./restore.sh              put the saved rice back (your current files are backed up first)
 # ./restore.sh --dry-run    only list what would change
 #
-# Installing the apps themselves is separate (needs sudo), see README.md "Fresh install".
+# Installing the apps themselves is separate: ./install-apps.sh first (README.md "Fresh install").
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 

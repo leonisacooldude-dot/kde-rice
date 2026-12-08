@@ -41,12 +41,11 @@ Then log out and back in. After that:
 
 ## Fresh install
 
-What the rice needs is in `packages/` (Arch / CachyOS). Install it before restoring:
+What the rice needs is in `packages/` (Arch / CachyOS). Install it, then restore:
 
 ```
-sudo pacman -S --needed - < packages/pacman.txt
-yay -S --needed - < packages/aur.txt
-xargs -a packages/flatpak.txt flatpak install -y flathub
+./install-apps.sh    # pacman, AUR (installs yay if needed), Flatpaks
+./restore.sh
 ```
 
 Optional: Ollama with a model (`studyOllama` / `studyModel` in `Config.qml`) for the study quiz's marking,

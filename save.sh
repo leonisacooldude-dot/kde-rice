@@ -70,7 +70,10 @@ printf '# Spotify search keys (see hey-odysseus/README.md). Stays on this PC.\nS
 mkdir -p packages
 pacman -Qqen > packages/pacman.txt           # official repos, installed on purpose
 pacman -Qqem > packages/aur.txt              # AUR / built locally
-flatpak list --app --columns=application 2>/dev/null | sort > packages/flatpak.txt || true
+flatpak list --app --columns=application 2>/dev/null | sort -u > packages/flatpak.txt || true
+# VS Code extensions (folder names are publisher.name-version[-platform])
+ls "$HOME/.vscode-oss/extensions" 2>/dev/null | grep -v '\.json$' \
+    | sed -E 's/-[0-9]+\.[0-9]+\.[0-9]+.*$//' | sort -u > packages/vscode.txt || true
 
 # Safety net: refuse to commit if your real Spotify keys/tokens, Tapo password, or a private key, ended up in here.
 SECRETS=()

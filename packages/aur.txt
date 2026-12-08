@@ -1,2 +1,3 @@
 klassy
 kwin-effect-rounded-corners-git
+spicetify-cli
