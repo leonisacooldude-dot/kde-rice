@@ -14,6 +14,8 @@ FILES=(
     .config/autostart/spotify-launcher.desktop
     .config/autostart/kitty.desktop
     .config/spicetify/Themes/Wallpaper/
+    .config/spicetify/Extensions/
+    .config/spicetify/CustomApps/
     # ── Hey Odysseus voice commands (code only: no keys, no tokens, no venv) ──
     hey-odysseus/
     .config/systemd/user/hey-odysseus-lights-lock.service
@@ -44,6 +46,15 @@ FILES=(
     .config/autostart/org.waywallen.waywallen.desktop
     .var/app/org.waywallen.waywallen/config/waywallen/config.toml
     .var/app/org.waywallen.waywallen/config/waywallen/waywallen.conf
+    .config/pipewire/pipewire.conf.d/          # audio crackle fix (min quantum 1024)
+)
+
+# System settings (outside home): setup.sh puts them back with sudo.
+SYSTEM=(
+    /etc/greetd/config.toml                                # login screen: ReGreet in cage
+    /etc/systemd/system/ollama.service.d/override.conf    # Ollama on the Tailscale address, its own models folder
+    /etc/systemd/system/paccache.service.d/keep1.conf     # pacman cache: keep 1 version
+    /etc/ufw/user.rules /etc/ufw/user6.rules              # firewall rules
 )
 
 # Never saved: secrets, generated files, caches. (Names, matched in every saved folder.)
@@ -60,6 +71,10 @@ for f in "${FILES[@]}"; do
     mkdir -p "home/$(dirname "${f%/}")"
     # -L: copy what a symlink points at
     rsync -aL --delete "${EXCLUDE[@]}" "$src" "home/${f%/}$( [ -d "$src" ] && echo / )"
+done
+
+rm -rf system; for f in "${SYSTEM[@]}"; do
+    if [ -r "$f" ]; then mkdir -p "system$(dirname "$f")"; cp "$f" "system$f"; else echo "  skip (missing): $f"; fi
 done
 
 # Spotify keys: keep the file's shape, never the values.
@@ -85,9 +100,9 @@ for t in "$HOME"/.local/state/hey-odysseus/*.json; do
     [ -f "$t" ] && SECRETS+=($(grep -oE '"(token|refresh)": *"[^"]{20,}"' "$t" | sed -E 's/.*"([^"]+)"$/\1/' || true))
 done
 for v in "${SECRETS[@]}"; do
-    if grep -rqF -- "$v" home packages; then echo "!! a Spotify/Tapo secret ended up in the repo, not committing"; exit 1; fi
+    if grep -rqF -- "$v" home packages system; then echo "!! a Spotify/Tapo secret ended up in the repo, not committing"; exit 1; fi
 done
-if grep -rlE "BEGIN (RSA|OPENSSH|EC) PRIVATE KEY" home packages; then echo "!! private key above, not committing"; exit 1; fi
+if grep -rlE "BEGIN (RSA|OPENSSH|EC) PRIVATE KEY" home packages system; then echo "!! private key above, not committing"; exit 1; fi
 
 git add -A
 if git diff --cached --quiet; then

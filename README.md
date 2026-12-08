@@ -44,8 +44,7 @@ Then log out and back in. After that:
 What the rice needs is in `packages/` (Arch / CachyOS). Install it, then restore:
 
 ```
-./install-apps.sh    # pacman, AUR (installs yay if needed), Flatpaks
-./restore.sh
+./setup.sh    # apps (install-apps.sh), the rice (restore.sh), services, login screen, Spotify theme
 ```
 
 Optional: Ollama with a model (`studyOllama` / `studyModel` in `Config.qml`) for the study quiz's marking,
