@@ -84,6 +84,25 @@ Lyrics: while the screen is locked, the bar fetches the song's synced lyrics (LR
 mini player) into `~/.cache/qsbar/locklyrics.qml`, and the lock screen shows three lines above the
 music pill, timed from the player. They stay (dimmer) when the lock screen dozes. Off: `lockScreenLyrics`.
 
+## Login screen
+
+The first login screen after boot (greetd + ReGreet) matches too: the current wallpaper, blurred,
+a big clock, and the login card and buttons in the bar's colours. `scripts/greeter.py` rewrites the
+background and `regreet.css` in `/var/lib/qsbar-greeter` whenever the wallpaper changes (from
+`services/LockData.qml`). One-time setup: `sudo bash ~/.config/quickshell/greeter/install.sh`
+(undo: `... install.sh --undo`). Settings (greeting, 12/24h clock): `greeter/regreet.toml`, then run
+the install again.
+
+## Spotify
+
+Spotify follows the wallpaper too, through Spicetify's "Wallpaper" theme (`~/.config/spicetify/Themes/Wallpaper`):
+the bar's colours and font, rounder outlined panels, a pill-shaped player, accent play button and progress bar.
+`scripts/spotify-theme.py` writes the theme's `color.ini` and Spotify's `colors.css` whenever the wallpaper
+changes (from `services/LockData.qml`), and the theme's `theme.js` fades Spotify to the new colours within a few
+seconds, no restart. Shapes: `user.css` in the theme folder, then `spicetify refresh`. Keep Spotify's own font:
+delete the font block at the top of `user.css`. After a Spotify update: `spicetify backup apply`.
+Undo: `spicetify config current_theme caelestia color_scheme "" && spicetify apply`.
+
 ## OLED care (burn-in)
 
 The main monitor is an OLED, so nothing bright sits still for long:

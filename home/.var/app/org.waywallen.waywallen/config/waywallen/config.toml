@@ -1,5 +1,5 @@
 [global]
-last_wallpaper = "222107"
+last_wallpaper = "222015"
 queue_mode = "shuffle"
 rotation_secs = 0
 audio_fade_ms = 500
@@ -70,54 +70,54 @@ angle = 0
 x = 50
 y = 50
 
+[plugin.wescene-renderer]
+resolution = "2"
+volume = "100"
+render_node = ""
+enable_audio = "true"
+msaa = "1"
+fps = "30"
+hwdec = "auto"
+custom_extent = "1080"
+
+[plugin.weweb-renderer]
+fps = "30"
+resolution = "2"
+render_node = ""
+remote_debugging_port = "0"
+custom_extent = "1080"
+shared_texture_enabled = "true"
+volume = "100"
+enable_audio = "true"
+
 [plugin.waywallen-video]
+resolution = "0"
 enable_audio = "true"
 hwdec = "auto"
-resolution = "0"
 render_node = ""
-loop_file = "inf"
-volume = "100"
 custom_extent = "1080"
+volume = "100"
+loop_file = "inf"
 fps = "30"
 
 [plugin.waywallen-image]
-fps = "30"
 custom_extent = "1080"
+fps = "30"
+render_node = ""
 resolution = "0"
-render_node = ""
-
-[plugin.weweb-renderer]
-enable_audio = "true"
-render_node = ""
-volume = "100"
-custom_extent = "1080"
-resolution = "2"
-shared_texture_enabled = "true"
-remote_debugging_port = "0"
-fps = "30"
 
 [plugin.waywallen-gltf]
-custom_extent = "1080"
-resolution = "-2"
-fxaa = "auto"
 animation = "0"
-fps = "30"
-loop = "true"
-render_node = ""
-exposure = "1"
-
-[plugin.wescene-renderer]
-fps = "30"
-volume = "100"
-hwdec = "auto"
-enable_audio = "true"
-resolution = "2"
-msaa = "1"
-render_node = ""
 custom_extent = "1080"
+exposure = "1"
+render_node = ""
+fxaa = "auto"
+loop = "true"
+resolution = "-2"
+fps = "30"
 
-[display.kde-dcb809fdf1be42986db9876c1da640be]
-last_wallpaper = "222206"
+[display.kde-839d58a3f96a1d426fef75888c9d7527]
+last_wallpaper = "222015"
 
 [display.layer-fbc4bfe2f80a89bccf11de2e3b141b9a]
 last_wallpaper = "60"
@@ -125,10 +125,10 @@ last_wallpaper = "60"
 [display.kde-27321af15133dd887ee032af48a4f161]
 last_wallpaper = "58"
 
+[display.kde-dcb809fdf1be42986db9876c1da640be]
+last_wallpaper = "222015"
+
 [display.layer-bd51263c390cd6bcec5b3c962dd5462f]
 last_wallpaper = "60"
-
-[display.kde-839d58a3f96a1d426fef75888c9d7527]
-last_wallpaper = "222206"
 
 [canvas]

@@ -34,7 +34,7 @@ immutability=1
 plugin=org.kde.plasma.icontasks
 
 [Containments][109][Applets][112][Configuration][General]
-launchers=applications:systemsettings.desktop,preferred://browser,applications:discord.desktop,preferred://filemanager
+launchers=applications:systemsettings.desktop,preferred://browser,preferred://filemanager,applications:discord.desktop
 
 [Containments][109][Applets][113]
 immutability=1
@@ -255,8 +255,8 @@ DialogWidth=810
 
 [Containments][88][General]
 changedPositions={}
-lastResolution=1920x1080
-positions={"1920x1080":["1","6"],"2560x1440":["1","23"]}
+lastResolution=2560x1440
+positions={"1920x1080":["1","12"],"2560x1440":["1","23"]}
 sortMode=-1
 
 [Containments][89]

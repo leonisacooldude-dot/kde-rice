@@ -1,0 +1,24 @@
+# Login screen (ReGreet) settings, installed to /etc/greetd/regreet.toml by install.sh.
+# The background and colours follow the wallpaper: scripts/greeter.py rewrites them in /var/lib/qsbar-greeter.
+
+[background]
+path = "/var/lib/qsbar-greeter/background.jpg"
+fit = "Cover"
+
+[GTK]
+application_prefer_dark_theme = true
+theme_name = "Adwaita-dark"
+icon_theme_name = "Adwaita"
+font_name = "JetBrainsMono Nerd Font 13"
+
+[appearance]
+greeting_msg = "Welcome back"
+
+[widget.clock]
+format = "%-I:%M"          # 24h: "%H:%M"
+resolution = "500ms"
+label_width = 150
+
+[commands]
+reboot = [ "systemctl", "reboot" ]
+poweroff = [ "systemctl", "poweroff" ]

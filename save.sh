@@ -13,6 +13,7 @@ FILES=(
     .config/autostart/qsbar.desktop
     .config/autostart/spotify-launcher.desktop
     .config/autostart/kitty.desktop
+    .config/spicetify/Themes/Wallpaper/
     # ── Hey Odysseus voice commands (code only: no keys, no tokens, no venv) ──
     hey-odysseus/
     .config/systemd/user/hey-odysseus-lights-lock.service

@@ -49,8 +49,8 @@ ForegroundPositive=39,174,96
 ForegroundVisited=155,89,182
 
 [Colors:Header]
-BackgroundAlternate=41,29,15
-BackgroundNormal=48,35,18
+BackgroundAlternate=41,26,15
+BackgroundNormal=48,31,18
 DecorationFocus=61,174,233
 DecorationHover=61,174,233
 ForegroundActive=61,174,233
@@ -58,7 +58,7 @@ ForegroundInactive=161,169,177
 ForegroundLink=61,174,233
 ForegroundNegative=218,68,83
 ForegroundNeutral=246,116,0
-ForegroundNormal=237,230,222
+ForegroundNormal=237,228,222
 ForegroundPositive=39,174,96
 ForegroundVisited=155,89,182
 
@@ -134,8 +134,8 @@ ForegroundVisited=155,89,182
 
 [General]
 AccentColor=61,174,233
-ColorScheme=WallpaperB
-ColorSchemeHash=ae1cddee23e536e2f9da81fda576562682b63860
+ColorScheme=WallpaperA
+ColorSchemeHash=0c6cd3f023d7aa9b76f91366ecc3bbde7c1de5ba
 LastUsedCustomAccentColor=61,174,233
 
 [Icons]
@@ -174,9 +174,9 @@ MaximumRemoteSize=0
 Theme=freedesktop
 
 [WM]
-activeBackground=48,35,18
-activeBlend=237,230,222
-activeForeground=237,230,222
-inactiveBackground=33,26,18
-inactiveBlend=154,142,126
-inactiveForeground=154,142,126
+activeBackground=48,31,18
+activeBlend=237,228,222
+activeForeground=237,228,222
+inactiveBackground=33,24,18
+inactiveBlend=154,138,126
+inactiveForeground=154,138,126

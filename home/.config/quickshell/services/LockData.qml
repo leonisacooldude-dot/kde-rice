@@ -49,6 +49,10 @@ Singleton {
             const text = "// Written by ~/.config/quickshell/services/LockData.qml for the lock screen.\n" +
                          "import QtQuick\nQtObject { readonly property var d: (" + JSON.stringify(root.build(), null, 1) + ") }\n";
             out.setText(text);
+            // The login screen too (scripts/greeter.py; does nothing until greeter/install.sh has run).
+            Quickshell.execDetached(["nice", "python3", "-I", Quickshell.shellPath("scripts/greeter.py"), JSON.stringify(root.build())]);
+            // And Spotify (scripts/spotify-theme.py; does nothing unless Spicetify uses the Wallpaper theme).
+            Quickshell.execDetached(["nice", "python3", "-I", Quickshell.shellPath("scripts/spotify-theme.py"), JSON.stringify(root.build())]);
         }
     }
     FileView { id: out; path: root.path; printErrors: false }
